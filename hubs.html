@@ -541,7 +541,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
     </div>
     <div class="note">
       <h3>\(Z_j\): which cities count as covered</h3>
-      <p>One yes/no decision for each city <b>as a city to be served</b>. \(Z_j = 1\) means city \(j\) is counted as covered, so its passengers count towards the objective. Think of it as a tick box against each city.</p>
+      <p>One yes/no decision for each city <b>as a city to be served</b>. \(Z_j = 1\) means city \(j\) is counted as covered, so it counts towards the objective: its passengers (weighted) or simply 1 city (unweighted). Think of it as a tick box against each city.</p>
       <p class="say">12 variables. In Excel: Covered. This variable is new: set covering did not need it.</p>
     </div>
   </div>
@@ -553,7 +553,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
       <div class="model boxed">
         <p class="mlabel">Objective function:</p>
         <div class="mrow"><div class="mx">\[\max \sum_{j\in I} W_j Z_j\]</div><span class="mno">(1′)</span></div>
-        <p class="say">Add up the passengers of every city that is ticked as covered.</p>
+        <p class="say">Add up the passengers of every city that is ticked as covered. <b>Unweighted version:</b> set every \(W_j = 1\), so the objective becomes \(\max \sum_{j} Z_j\), the number of cities covered. All the constraints stay the same.</p>
         <details class="exq"><summary>Example</summary><div class="exbody" id="ex4"></div></details>
         <p class="mlabel">Subject to:</p>
         <div class="mrow"><div class="mx">\[Z_j \;\le\; \sum_{i\in I} A_{ij} X_i \qquad \forall j \in I\]</div><span class="mno">(2′)</span></div>
@@ -574,7 +574,7 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
           <tbody>
             <tr><th scope="rowgroup">Sets</th><td>\(I\)</td><td>Set of cities. Index \(i\) is a city as a possible hub; index \(j\) is a city to be served</td></tr>
             <tr class="grp-start"><th scope="rowgroup" rowspan="3">Parameters</th><td>\(A_{ij}\)</td><td>1 if a hub at \(i\) is within 1,000 miles of city \(j\), 0 otherwise (as in Table 1)</td></tr>
-            <tr><td>\(W_j\)</td><td><b>New.</b> Passengers at city \(j\), thousands a day (illustrative)</td></tr>
+            <tr><td>\(W_j\)</td><td><b>New.</b> Weight of city \(j\): its passengers, thousands a day (illustrative). In the unweighted version \(W_j = 1\) for every city</td></tr>
             <tr><td>\(p\)</td><td><b>New.</b> Most hubs Western can afford</td></tr>
             <tr class="grp-start"><th scope="rowgroup" rowspan="2">Decision variables</th><td>\(X_i\)</td><td>1 if a hub opens at city \(i \in I\), 0 otherwise (as in Table 1)</td></tr>
             <tr><td>\(Z_j\)</td><td><b>New.</b> 1 if city \(j \in I\) counts as covered, 0 otherwise</td></tr>
@@ -1036,6 +1036,7 @@ function upd7() {
   const miss = C.filter((_, j) => !cv.includes(j)).map(c => NAMES[c]);
   document.getElementById('mcText').innerHTML = `Hubs: <b>${S.map(i => NAMES[C[i]]).join(', ')}</b>. ${miss.length ? 'Not covered: ' + miss.join(', ') + '.' : 'Every city is covered.'}${alt}`;
   document.querySelectorAll('#wPick .chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === mcW)));
+  if (EX[4]) [4, 5, 6].forEach(renderEx);
   // chart: passengers covered vs p for both objectives
   const svg = document.getElementById('mcChart'); svg.innerHTML = '';
   const Wd = 560, H = 240, L = 50, Rr = 16, T = 30, Bt = 40, gw = (Wd - L - Rr) / 4, sy = v => H - Bt - v / 380 * (H - T - Bt);
@@ -1053,24 +1054,32 @@ function upd7() {
   el('line', { x1: L, x2: Wd - Rr, y1: sy(0), y2: sy(0), class: 'ch-axis' }, svg);
 }
 document.querySelectorAll('#wPick .chip').forEach(b => b.addEventListener('click', () => { mcW = +b.dataset.w; upd7(); }));
-pS.addEventListener('input', upd7); upd7();
-const MC2 = maxCover(2, true).sets[0], MC2cov = covered(A1000, MC2), Z2 = C.map((_, j) => MC2cov.includes(j) ? 1 : 0);
-EX[4] = () => `<p>Each city's passengers count only if its \\(Z_j\\) is 1.</p>
-  <span class="exlbl">Written out</span><div class="mx">\\[50Z_{AT} + 40Z_{BO} + 45Z_{CH} + 30Z_{DE} + \\dots + 20Z_{SE}\\]</div>
-  <span class="exlbl">Weighted solution with \\(p = 2\\) (hubs NY, SL)</span><div class="mx">\\[${W.map((w, j) => Z2[j] ? w : null).filter(v => v !== null).join(' + ')} = ${MC2cov.reduce((a, j) => a + W[j], 0)}\\]</div>
-  <p>Houston (25) and New Orleans (10) have \\(Z_j = 0\\) and add nothing.</p>`;
-EX[5] = () => { const j = +EXSEL[5], cov = [...Array(N).keys()].filter(i => A1000[i][j]), n = cov.filter(i => MC2.includes(i)).length;
+pS.addEventListener('input', upd7);
+const sol7 = p => maxCover(p, !!mcW).sets[0];
+const wt = j => mcW ? W[j] : 1;
+const modeLbl = () => mcW ? 'weighted: passengers' : 'unweighted: every \\(W_j = 1\\)';
+EX[4] = () => { const S = sol7(2), cv = covered(A1000, S), miss = C.filter((_, j) => !cv.includes(j));
+  return (mcW
+  ? `<p>Weighted version: each \\(W_j\\) is the city's passengers, so the objective adds up passengers in covered cities.</p>
+  <span class="exlbl">Written out</span><div class="mx">\\[50Z_{AT} + 40Z_{BO} + 45Z_{CH} + 30Z_{DE} + \\dots + 20Z_{SE}\\]</div>`
+  : `<p>Unweighted version: every \\(W_j = 1\\), so the objective simply counts the cities covered.</p>
+  <span class="exlbl">Written out</span><div class="mx">\\[Z_{AT} + Z_{BO} + Z_{CH} + Z_{DE} + \\dots + Z_{SE}\\]</div>`) +
+  `<span class="exlbl">Solution with \\(p = 2\\) (hubs ${S.map(i => C[i]).join(', ')})</span><div class="mx">\\[${cv.map(j => wt(j)).join(' + ')} = ${cv.reduce((s, j) => s + wt(j), 0)}\\]</div>
+  <p>${miss.map(c => NAMES[c] + (mcW ? ` (${W[C.indexOf(c)]})` : '')).join(' and ')} ${miss.length > 1 ? 'have' : 'has'} \\(Z_j = 0\\) and ${miss.length > 1 ? 'add' : 'adds'} nothing.</p>
+  <p class="ex">Use the buttons above the chart to switch between the weighted and unweighted objective.</p>`; };
+EX[5] = () => { const S = sol7(2), j = +EXSEL[5], cov = [...Array(N).keys()].filter(i => A1000[i][j]), n = cov.filter(i => S.includes(i)).length;
   return chipRow(C.map((c, k) => [k, c]), EXSEL[5], 'data-exv') +
-  `<p>For \\(j = ${C[j]}\\), the right side counts open hubs within 1,000 miles of ${NAMES[C[j]]}: ${cov.map(i => C[i]).join(', ')}.</p>
+  `<p>For \\(j = ${C[j]}\\), the right side counts open hubs within 1,000 miles of ${NAMES[C[j]]}: ${cov.map(i => C[i]).join(', ')}. This constraint is the same in the weighted and unweighted models.</p>
   <span class="exlbl">Written out</span><div class="mx">\\[Z_{${C[j]}} \\le ${cov.map(i => 'X_{' + C[i] + '}').join(' + ')}\\]</div>
-  <span class="exlbl">With hubs at NY and SL (\\(p = 2\\), weighted)</span><div class="mx">\\[Z_{${C[j]}} \\le ${cov.map(i => MC2.includes(i) ? 1 : 0).join(' + ')} = ${n} \\;\\Rightarrow\\; Z_{${C[j]}} = ${n ? 1 : 0}\\]</div>
+  <span class="exlbl">With hubs at ${S.map(i => C[i]).join(' and ')} (\\(p = 2\\), ${mcW ? 'weighted' : 'unweighted'} optimum)</span><div class="mx">\\[Z_{${C[j]}} \\le ${cov.map(i => S.includes(i) ? 1 : 0).join(' + ')} = ${n} \;\\Rightarrow\; Z_{${C[j]}} = ${n ? 1 : 0}\\]</div>
   <p>${n ? `At least one open hub reaches ${NAMES[C[j]]}, so \\(Z_{${C[j]}}\\) may be 1, and maximising sets it to 1.` : `No open hub reaches ${NAMES[C[j]]}, so the right side is 0 and \\(Z_{${C[j]}}\\) is forced to 0.`}</p>
   <p class="ex">Constraint (2′) creates 12 constraints, one per city.</p>`; };
-EX[6] = () => { const p = +EXSEL[6];
+EX[6] = () => { const p = +EXSEL[6], S = sol7(p), cv = covered(A1000, S);
   return chipRow([[1,'p = 1'],[2,'p = 2'],[3,'p = 3']], EXSEL[6], 'data-exv') +
   `<span class="exlbl">Written out</span><div class="mx">\\[X_{AT} + X_{BO} + \\dots + X_{SE} \\le ${p}\\]</div>
-  <p>With \\(p = ${p}\\), the best weighted plan covers ${covered(A1000, maxCover(p, true).sets[0]).reduce((a, j) => a + W[j], 0)} of ${Wtot} thousand passengers. ${p === 3 ? 'Three hubs cover everyone, which matches the set covering answer.' : ''}</p>
-  <p class="ex">If hubs had different costs \\(F_i\\), this would become a budget: \\(\\sum_i F_i X_i \\le B\\).</p>`; };
+  <p>With \\(p = ${p}\\), the best ${mcW ? 'weighted' : 'unweighted'} plan opens ${S.map(i => C[i]).join(', ')} and covers ${mcW ? `${cv.reduce((s, j) => s + W[j], 0)} of ${Wtot} thousand passengers` : `${cv.length} of 12 cities`}. ${cv.length === 12 ? 'Every city is covered, which matches the set covering answer.' : ''}</p>
+  <p class="ex">If hubs had different costs \\(F_i\\), this would become a budget: \\(\\sum_i F_i X_i \\le B\\). The constraint is the same in both versions.</p>`; };
+upd7();
 
 initNav();
 renderAllEx();
