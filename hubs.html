@@ -248,6 +248,7 @@ body:not(.presenter) .presenter-only { display: none !important; }
 }
 
 
+.say { margin: -4px 0 8px; font-size: 0.98rem; color: var(--muted); }
 .map-wrap { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow-x: auto; }
 svg.map { display: block; width: 100%; min-width: 520px; height: auto; }
 .map .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
@@ -531,35 +532,91 @@ window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\
       <div class="chart"><svg id="mcChart" viewBox="0 0 560 240" role="img" aria-label="Coverage against number of hubs"></svg></div>
     </div>
   </div>
+  <h3 style="margin-top:8px">The model has two sets of decisions</h3>
+  <div class="cols">
+    <div class="note">
+      <h3>\(X_i\): where to open hubs</h3>
+      <p>One yes/no decision for each city <b>as a possible hub site</b>, exactly as in the set covering model. \(X_i = 1\) means a hub opens at city \(i\).</p>
+      <p class="say">12 variables. In Excel: Used_as_hub.</p>
+    </div>
+    <div class="note">
+      <h3>\(Z_j\): which cities count as covered</h3>
+      <p>One yes/no decision for each city <b>as a city to be served</b>. \(Z_j = 1\) means city \(j\) is counted as covered, so its passengers count towards the objective. Think of it as a tick box against each city.</p>
+      <p class="say">12 variables. In Excel: Covered. This variable is new: set covering did not need it.</p>
+    </div>
+  </div>
+  <div class="prose">
+    <p><b>Why the new variable?</b> In set covering every city <i>must</i> be covered, so the constraint simply says "at least one open hub per city". Here some cities will be left out, and the objective has to know which ones, to add up the passengers that are covered. \(Z_j\) records that. Solver chooses the hubs (\(X_i\)) and ticks the cities (\(Z_j\)), and constraint (2′) stops it ticking a city that no open hub reaches.</p>
+  </div>
   <div class="cols">
     <div class="stack">
       <div class="model boxed">
         <p class="mlabel">Objective function:</p>
         <div class="mrow"><div class="mx">\[\max \sum_{j\in I} W_j Z_j\]</div><span class="mno">(1′)</span></div>
+        <p class="say">Add up the passengers of every city that is ticked as covered.</p>
         <details class="exq"><summary>Example</summary><div class="exbody" id="ex4"></div></details>
         <p class="mlabel">Subject to:</p>
         <div class="mrow"><div class="mx">\[Z_j \;\le\; \sum_{i\in I} A_{ij} X_i \qquad \forall j \in I\]</div><span class="mno">(2′)</span></div>
+        <p class="say">City \(j\) may be ticked as covered only if at least one open hub is within 1,000 miles of it.</p>
         <details class="exq"><summary>Example</summary><div class="exbody" id="ex5"></div></details>
         <div class="mrow"><div class="mx">\[\sum_{i\in I} X_i \;\le\; p\]</div><span class="mno">(3′)</span></div>
+        <p class="say">Open no more than \(p\) hubs.</p>
         <details class="exq"><summary>Example</summary><div class="exbody" id="ex6"></div></details>
-        <div class="mrow"><div class="mx">\[X_i \in \{0,1\},\;\; Z_j \in \{0,1\} \qquad \forall i, j \in I\]</div><span class="mno">(4′)</span></div>
-        <p class="ex">New notation: \(W_j\) = passengers at city \(j\) (thousands a day); \(p\) = most hubs allowed; \(Z_j\) = 1 if city \(j\) is covered, 0 otherwise.</p>
+        <div class="mrow"><div class="mx">\[X_i \in \{0,1\} \;\; \forall i \in I; \qquad Z_j \in \{0,1\} \;\; \forall j \in I\]</div><span class="mno">(4′)</span></div>
+        <p class="say">Both sets of decisions are yes or no.</p>
       </div>
-      <div class="prose study-only"><p>The objective (1′) maximises the passengers in covered cities. Constraints (2′) are the key new idea: city \(j\) can only count as covered if at least one open hub covers it. If no open hub covers \(j\), the right side is 0, so \(Z_j\) must be 0. Because the objective rewards \(Z_j = 1\), Solver sets it to 1 whenever it is allowed. Constraint (3′) limits the number of hubs; with different opening costs it would be a budget, \(\sum_i F_i X_i \le B\). Constraints (4′) make both sets of decisions yes or no.</p></div>
     </div>
     <div class="stack">
-      <div class="solver-box" aria-label="Building it in Excel">
-        <b>Building it in Excel</b>
-        <span>Sheet Max_Covering in Locating Hubs Finished.xlsx</span>
-        <span>Covered: one changing cell per city; Weights beside it</span><span>Total_covered = SUMPRODUCT(Weights, Covered)</span>
-        <span>Set objective: Total_covered → Max</span>
-        <span>By changing: Used_as_hub, Covered</span>
-        <span>&nbsp; Covered &lt;= Hubs_covered_by</span>
-        <span>&nbsp; Total_hubs &lt;= Max_hubs</span>
-        <span>&nbsp; Used_as_hub, Covered = binary</span>
+      <div class="tbl-wrap">
+        <table class="notation" aria-label="Maximal covering notation table">
+          <caption><b>Table 2.</b> Notation for the maximal covering model.</caption>
+          <thead><tr><th></th><th>Notation</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><th scope="rowgroup">Sets</th><td>\(I\)</td><td>Set of cities. Index \(i\) is a city as a possible hub; index \(j\) is a city to be served</td></tr>
+            <tr class="grp-start"><th scope="rowgroup" rowspan="3">Parameters</th><td>\(A_{ij}\)</td><td>1 if a hub at \(i\) is within 1,000 miles of city \(j\), 0 otherwise (as in Table 1)</td></tr>
+            <tr><td>\(W_j\)</td><td><b>New.</b> Passengers at city \(j\), thousands a day (illustrative)</td></tr>
+            <tr><td>\(p\)</td><td><b>New.</b> Most hubs Western can afford</td></tr>
+            <tr class="grp-start"><th scope="rowgroup" rowspan="2">Decision variables</th><td>\(X_i\)</td><td>1 if a hub opens at city \(i \in I\), 0 otherwise (as in Table 1)</td></tr>
+            <tr><td>\(Z_j\)</td><td><b>New.</b> 1 if city \(j \in I\) counts as covered, 0 otherwise</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span class="k">Variables</span><span class="v">24</span><span class="s">12 \(X_i\) + 12 \(Z_j\), all binary</span></div>
+        <div class="tile"><span class="k">Constraints</span><span class="v">13</span><span class="s">12 linking + 1 hub limit</span></div>
+      </div>
+      <div class="tbl-wrap">
+        <table aria-label="How constraint 2 prime works">
+          <caption style="caption-side:top;text-align:left;padding-bottom:6px"><b>How (2′) works</b> for one city</caption>
+          <thead><tr><th>Open hubs reaching city \(j\)</th><th>Constraint becomes</th><th>So \(Z_j\) is</th></tr></thead>
+          <tbody>
+            <tr><td class="num">0</td><td>\(Z_j \le 0\)</td><td>forced to 0: not covered</td></tr>
+            <tr><td class="num">1</td><td>\(Z_j \le 1\)</td><td>allowed to be 1, and Solver sets it to 1</td></tr>
+            <tr><td class="num">2 or more</td><td>\(Z_j \le 2\)</td><td>still at most 1, because \(Z_j\) is binary</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
+  <div class="cols">
+    <div class="note">
+      <h3>Why is constraint (2′) needed?</h3>
+      <p>Without it, nothing links the tick boxes to the hubs. The objective rewards every tick, so Solver would tick all 12 cities and report all 367 thousand passengers as covered, <b>with no hubs open at all</b>. Constraint (2′) is the link: a city can only be ticked if a hub that reaches it is actually open.</p>
+      <p>You never need a rule that forces \(Z_j = 1\) when a hub is nearby. Maximising passengers does that automatically.</p>
+    </div>
+    <div class="solver-box" aria-label="Building it in Excel">
+      <b>Building it in Excel</b>
+      <span>Sheet Max_Covering in Locating Hubs Finished.xlsx</span>
+      <span>Changing cells: Used_as_hub (\(X_i\)) and Covered (\(Z_j\))</span>
+      <span>Hubs_covered_by = SUMPRODUCT(row of \(A\), Used_as_hub)</span>
+      <span>Total_covered = SUMPRODUCT(Weights, Covered)</span>
+      <span>Set objective: Total_covered → Max</span>
+      <span>&nbsp; Covered &lt;= Hubs_covered_by &nbsp;(2′)</span>
+      <span>&nbsp; Total_hubs &lt;= Max_hubs &nbsp;(3′)</span>
+      <span>&nbsp; Used_as_hub, Covered = binary &nbsp;(4′)</span>
+    </div>
+  </div>
+  <div class="prose study-only"><p>The objective (1′) maximises the passengers in covered cities. Constraints (2′) link the two sets of decisions: the right side counts the open hubs within 1,000 miles of city \(j\), so \(Z_j\) can be 1 only if that count is at least 1. Constraint (3′) limits the number of hubs; if hubs had different opening costs \(F_i\) and a budget \(B\), it would become \(\sum_i F_i X_i \le B\). Constraints (4′) make both sets of decisions yes or no.</p></div>
   <details class="q study-only"><summary>Why does weighting change the answer with two hubs?</summary><p>Counting cities, Atlanta and Salt Lake City cover 11 of 12, missing only Boston. Counting passengers, New York (or Pittsburgh) and Salt Lake City do better: they reach Boston's 40 thousand passengers and miss Houston and New Orleans, which together have only 35 thousand. The objective decides which cities matter most.</p></details>
   <details class="q study-only"><summary>Why is the constraint \(Z_j \le\) and not \(Z_j =\)?</summary><p>The right side counts the open hubs covering \(j\), which can be 2 or 3. \(Z_j\) is a yes or no, so it cannot equal 2. "At most" says: covered only if at least one hub reaches it.</p></details>
   <details class="q study-only"><summary>Why does coverage jump rather than grow smoothly as \(p\) increases?</summary><p>Hubs are whole: each extra hub adds a block of cities at once. There is no "half a hub" to add half a city's passengers, which is also why Solver gives no shadow prices or Sensitivity Report for this model.</p></details>
